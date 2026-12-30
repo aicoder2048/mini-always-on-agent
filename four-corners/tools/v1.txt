@@ -1,0 +1,3 @@
+# v1 准它用的工具，一行一个。开头加 # 就是关掉
+look_clock
+set_alarm

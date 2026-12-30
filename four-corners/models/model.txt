@@ -1,0 +1,8 @@
+# 选一个模型：留一行，其他行开头加 #
+# 格式：公司/型号:思考多少
+
+# 按量付费，扣 DeepSeek 余额
+deepseek/deepseek-flash:high
+
+# 用 ChatGPT / Codex 订阅
+# openai-codex/gpt-6.3-astra:high

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阿灯 · 常驻智能体如何运作？（V0 → V3）</title>
+<link rel="stylesheet" href="slides.css">
+</head>
+<body>
+<main id="stage">
+  <div class="bar"><span id="title" role="heading" aria-level="1"></span><span class="file" id="file"></span></div>
+  <section id="body" aria-labelledby="title"></section>
+  <p id="caption" aria-live="polite"></p>
+  <div class="bar" id="controls"><span><button id="back" aria-label="上一页">←</button><button id="play"></button><button id="next" aria-label="下一页">→</button></span><span id="where"></span></div>
+</main>
+<audio id="voice" preload="auto"></audio>
+<script src="slides.js"></script>
+<script src="audio/timings.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const [voice, stage] = [$("voice"), $("stage")];
+let page = 0;      // 第几页
+let step = 0;      // 讲到第几句
+let talking = false; // 正在讲课吗。没在讲时，每页直接显示全部内容
+
+const text = (line) => (Array.isArray(line) ? line[0] : line);
+
+function open(number, talk = talking) {
+  page = Math.max(0, Math.min(SLIDES.length - 1, number));
+  const slide = SLIDES[page];
+  stage.className = slide.tone;
+  $("title").textContent = slide.title;
+  $("file").textContent = slide.file;
+  $("body").innerHTML = slide.html;
+  $("body").scrollTop = 0;
+  $("where").textContent = `${page + 1} / ${SLIDES.length}`;
+  history.replaceState(null, "", `#${page + 1}`);
+  voice.src = `audio/${String(page + 1).padStart(2, "0")}.mp3`;
+  talking = talk;
+  show(talk ? 0 : slide.say.length - 1);
+  if (talk) voice.play().catch(noSound);
+  button();
+}
+
+// 讲到第 now 句：该出现的出现，该收起的收起
+function show(now) {
+  step = now;
+  for (const part of $("body").querySelectorAll("[data-from], [data-to]")) {
+    const seen = now >= Number(part.dataset.from ?? 0) && now <= Number(part.dataset.to ?? Infinity);
+    const swap = part.dataset.to !== undefined || part.previousElementSibling?.dataset.to !== undefined; // 和前一个轮流出现，不占位置
+    part.classList.toggle(swap ? "gone" : "hid", !seen);
+  }
+  const { say } = SLIDES[page];
+  $("caption").textContent = talking || !voice.ended && voice.currentTime ? text(say[now]) : "空格键播放或暂停　　← → 翻页　　F 全屏";
+}
+
+function button() {
+  $("play").classList.toggle("playing", talking);
+  $("play").textContent = talking ? "暂停" : voice.currentTime && !voice.ended ? "继续" : "播放讲解";
+}
+function noSound(error) {
+  if (error?.name === "AbortError") return; // 翻页太快，上一段被打断了
+  talking = false;
+  show(SLIDES[page].say.length - 1);
+  $("caption").textContent = SLIDES[page].say.map(text).join("");
+  button();
+}
+function toggle() {
+  if (talking) { talking = false; voice.pause(); return button(); }
+  if (voice.currentTime && !voice.ended) { talking = true; voice.play().catch(noSound); return button(); }
+  open(page, true);
+}
+
+voice.addEventListener("timeupdate", () => {
+  if (!talking) return;
+  const now = Math.max(0, TIMINGS[page].findLastIndex((start) => start <= voice.currentTime + 0.05));
+  if (now !== step) show(now);
+});
+voice.addEventListener("error", () => talking && noSound());
+voice.addEventListener("ended", () => {
+  const last = page === SLIDES.length - 1;
+  if (!last && !SLIDES[page].hands) return open(page + 1);
+  talking = false; // 动手页停下来，等大家做完
+  $("caption").textContent = last ? "讲解结束" : "实操暂停，完成后请按右方向键或点击下一页";
+  waiting = !last;
+  button();
+});
+let waiting = false; // 动手页讲完了，翻页就接着讲
+function turn(by) { const talk = talking || (waiting && by > 0); waiting = false; voice.pause(); open(page + by, talk); }
+
+$("back").onclick = () => turn(-1);
+$("next").onclick = () => turn(1);
+$("play").onclick = toggle;
+addEventListener("keydown", (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const act = { " ": toggle, ArrowRight: () => turn(1), PageDown: () => turn(1), ArrowLeft: () => turn(-1), PageUp: () => turn(-1), Home: () => turn(-page), f: () => document.documentElement.requestFullscreen?.() }[event.key];
+  if (act) { event.preventDefault(); act(); }
+});
+
+function fit() {
+  const scale = Math.min(innerWidth / 1280, innerHeight / 720);
+  stage.style.setProperty("--scale", scale);
+}
+addEventListener("resize", fit);
+fit();
+open((Number(location.hash.slice(1)) || 1) - 1, false);
+</script>
+</body>
+</html>

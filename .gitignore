@@ -1,0 +1,12 @@
+home/
+four-corners/context/memory.md
+.DS_Store
+extensions/web-access/node_modules/
+# 上网扩展的缓存放在 config/pi/ 里，只留配置
+config/pi/*
+!config/pi/web-search.json
+# 第三方 skill，另外安装，不进仓库
+.agents/
+.claude/skills/
+# 别人的文章，只留在本机
+docs/claude-code-blueprint/

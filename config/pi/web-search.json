@@ -1,0 +1,11 @@
+{
+  "searchRouting": {
+    "providers": ["exa", "parallel-mcp", "deepseek"],
+    "fallbackOn": ["quota", "transient", "network", "invalid-response", "empty"],
+    "timeoutMs": 30000
+  },
+  "fetchRouting": {
+    "providers": ["http", "deepseek"],
+    "allowRemoteHostedProviders": true
+  }
+}
