@@ -186,7 +186,7 @@ h3 { font-size: var(--title); }
 .lamp .pole { stroke: var(--ink); stroke-width: 16; }
 .lamp .bulb, .lamp .pin { fill: var(--paper); }
 
-.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--lg); align-items: end; }
+.steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--lg); align-items: end; }
 .step { border-top: var(--keyline); padding-top: var(--md); }
 .step b, .big, .counter b { font-size: var(--stat); line-height: var(--tight); letter-spacing: -.04em; }
 .step h3 { margin-block: var(--lg) var(--sm); }
@@ -194,10 +194,11 @@ h3 { font-size: var(--title); }
 .step small { display: block; font-size: var(--label); margin-top: var(--sm); color: var(--deep); }
 .step.v0-web b { font-size: min(var(--stat), 1.8em); }
 .step:nth-child(1) { min-height: 220px; }
-.step:nth-child(2) { min-height: 272px; }
-.step:nth-child(3) { min-height: 324px; }
-.step:nth-child(4) { min-height: 376px; }
-.step:nth-child(5) { min-height: 428px; border-color: var(--edge); color: var(--deep); }
+.step:nth-child(2) { min-height: 262px; }
+.step:nth-child(3) { min-height: 304px; }
+.step:nth-child(4) { min-height: 346px; }
+.step:nth-child(5) { min-height: 388px; }
+.step:nth-child(6) { min-height: 430px; border-color: var(--edge); color: var(--deep); }
 
 .corners, .labs {
   display: grid;
@@ -286,6 +287,18 @@ pre.file { background: var(--surface); border-left: var(--marker); }
 .counter { border-top: var(--marker); padding: var(--xl); background: var(--surface); }
 .counter b { color: var(--deep); }
 .counter .tip { margin-top: var(--md); }
+.counter h3 { margin-bottom: var(--md); }
+.counter b.yes { font-size: inherit; letter-spacing: 0; }
+.chain s { color: var(--soft); }
+.compare.tight :is(th, td) { padding-block: 11px; }
+.compare.tight + .center { margin-top: var(--md); }
+.pair .card ul { list-style: none; padding: 0; display: grid; gap: var(--md); }
+.pair .card li b { display: block; }
+.pair .card li { font-size: var(--note); }
+.pair .card li b { font-size: var(--body); }
+.compare.rules tr[class] th { color: inherit; }
+.compare.rules td:nth-child(2) { font-weight: var(--bold); color: var(--deep); }
+.compare.rules td:last-child { font-weight: inherit; }
 
 @media (max-width: 999px), (max-height: 559px), (max-aspect-ratio: 5/4) {
   :root {
@@ -391,7 +404,7 @@ pre.file { background: var(--surface); border-left: var(--marker); }
   .cover h1 { font-size: min(8vw, 15dvh); }
   .cover .lamp, .loop .lamp { max-height: 58dvh; }
   .cover .lead { margin-top: var(--md); }
-  .steps { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .steps { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .notes li { padding-top: var(--xs); }
   .notes b { margin-bottom: 0; }
   .split.wide { grid-template-columns: 1.6fr 1fr; }
