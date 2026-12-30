@@ -46,7 +46,7 @@ v2:
 v3: _memory
     @{{pi}}{{model}}{{prompt}}{{memory}}{{nl}}--tools "$(grep "^[a-z]" four-corners/tools/v3.txt | paste -sd, -)"{{corners}}{{clock}}{{alarm}}{{remember}}{{forget}}{{nl}}-e extensions/v3.ts
 
-# + 热门话题：聊外面正热的事，不重复，还能上网（要先安装，见 README）
+# 加强版：记忆规则 + 热门话题，聊外面正热的事，不重复，还能上网（要先安装，见 README）
 v4: _memory _web
     @XDG_CONFIG_HOME="$PWD/config" {{pi}}{{model}}{{prompt}}{{memory}}{{nl}}--tools "$(grep "^[a-z]" four-corners/tools/v4.txt | paste -sd, -)"{{corners}}{{clock}}{{alarm}}{{remember}}{{forget}}{{topic}}{{web}}{{nl}}-e extensions/v4.ts
 
