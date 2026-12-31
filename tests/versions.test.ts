@@ -1,7 +1,7 @@
 // 离线测试：假的 Pi、假的时钟、假的 say / osascript，不调用模型。
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1103,6 +1103,90 @@ test("v4 正看着一条时来了新的，不会跳走，免得赞错", async ()
   a.press("\x1b[C");
   assert.match(a.popup()!.join("\n"), /第51次/);
   a.quit();
+});
+
+// 聊过这些，一条一条打分。最新的在最后，所以从后往前翻
+async function rated(marks: string[], titles = marks.map((_, i) => `话题${i}号`)) {
+  writeFileSync(at("smalltalk-topics.md"), titles.map((title) => `- 2026-12-30 10:00:00 猜一猜｜${title}｜Hacker News\n`).join(""));
+  writeFileSync(at("smalltalk.json"), JSON.stringify(titles.map((title, i) => ({ at: i, style: "", title, source: "", url: "", text: `🔥 ${title}` }))));
+  const a = await boot(4);
+  await a.open("smalltalk");
+  a.popup();
+  for (const mark of marks.toReversed()) {
+    if (mark) a.press(mark);
+    a.press("\x1b[D");
+    a.popup();
+  }
+  return a;
+}
+const blocked = (a: Awaited<ReturnType<typeof boot>>, toolName: string) => a.emit("tool_call", { toolName })?.some((it: any) => it?.block);
+const ASKED = "你最近踩的三条都是手游。我想记一条：“用户不爱看手游新闻”。要我记住吗？";
+
+test("v4 口味小结：踩够 3 个，停手 5 秒才问；不够、有赞有踩、取消了，都不问", async () => {
+  for (const marks of [["-", "-"], ["-", "+", "-", "+"], ["-", "", ""]]) {
+    const a = await rated(marks);
+    pass(10_000);
+    assert.equal(a.wakes.length, 0, marks.join());
+    a.quit();
+  }
+  const a = await rated(["-", "-", "-"]);
+  pass(3_000);
+  assert.equal(a.wakes.length, 0);
+  pass(4_000);
+  assert.equal(a.wakes.length, 1);
+  assert.match(a.wakes[0], /踩过的，都是我不爱看的[^]*话题0号\n- 话题1号\n- 话题2号[^]*问过我的[^]*（还没有）/);
+  assert.match(text("inbox.md"), /打分｜口味小结 👎/);
+  a.quit();
+});
+
+test("v4 口味小结：你回话以前，代码拦住写记忆和删记忆；回话以后放行", async () => {
+  const a = await rated(["+", "+", "+"]);
+  assert.ok(!blocked(a, "remember"));
+  pass(7_000);
+  assert.match(a.wakes[0], /赞过的，都是我爱看的/);
+  assert.ok(blocked(a, "remember") && blocked(a, "forget"));
+  assert.ok(!blocked(a, "look_clock"));
+  a.finish("stop", ASKED);
+  a.emit("input");
+  assert.ok(!blocked(a, "remember"));
+  a.quit();
+});
+
+test("v4 口味小结：问过就记下，下次告诉它别再问；同样几条不会再看一遍，重开也一样", async () => {
+  const a = await rated(["-", "-", "-", "", "", ""]);
+  pass(7_000);
+  a.finish("stop", ASKED);
+  pass(10_000);
+  assert.equal(a.wakes.length, 1);
+  assert.match(text("smalltalk-asked.md"), /👎 话题0号\n[^]*❓ 你最近踩的三条都是手游/);
+  a.quit();
+  const again = await boot(4);
+  await again.open("smalltalk");
+  again.popup();
+  again.press("-");
+  pass(10_000);
+  assert.equal(again.wakes.length, 0); // 只多了一个新的
+  for (let i = 0; i < 2; i++) (again.press("\x1b[D"), again.popup(), again.press("-"));
+  pass(7_000);
+  assert.match(again.wakes[0], /问过我的[^]*- 你最近踩的三条都是手游/);
+  again.quit();
+});
+
+test("v4 口味小结：问了你，定时闲聊晚两分钟；没问就照常", async () => {
+  for (const [said, early] of [[ASKED, 0], ["这几条看不出新的口味，先不记", 1]] as const) {
+    rmSync(at("smalltalk-asked.md"), { force: true });
+    rmSync(at("inbox.md"), { force: true });
+    writeFileSync(at("timer.txt"), "1");
+    const a = await rated(["-", "-", "-"]);
+    pass(7_000);
+    a.finish("stop", said);
+    pass(100_000);
+    assert.equal(a.wakes.length - 1, early, said);
+    a.finish();
+    pass(90_000);
+    assert.ok(a.wakes.length > 1);
+    a.quit();
+  }
 });
 
 // ── v4：聊天窗里收成一行 ────────────────────────

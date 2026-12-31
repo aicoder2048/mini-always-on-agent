@@ -2,7 +2,7 @@
 //
 //   新东西：热榜 home/hot.json，代码一小时拿一次。闲聊时把候选递给它，它对照记忆挑一条你会喜欢的。
 //   聊过的记在 home/smalltalk-topics.md，不会再拿出来。
-//   浮窗里能按 + 赞、按 - 踩，下次挑话题就会参考。
+//   浮窗里能按 + 赞、按 - 踩，下次挑话题就会参考。攒够 3 个，它会问你要不要记进长期记忆。
 //   它还能上网：标题说不清楚，就用 web_search 搜一下。
 //   闲聊的正文一直留在看板上，存在 home/smalltalk.json；聊天窗里的“叫醒”和工具各收成一行。
 //   看板太高，就用 /aoa:dashboard 收起来。
@@ -16,6 +16,7 @@ import { NAME, addTask, alarmFrom, chatMinutes, chatTopic, chatWaiting, clock, f
 import { HOT, boardIsOld, hotChat, loadOffer, refreshBoard } from "./lib/hot.ts";
 import { oneLiners } from "./lib/oneline.ts";
 import { addCommands } from "./lib/popup.ts";
+import { keepQuestion, noticeTaste, tasteMark, tastePrompt } from "./lib/taste.ts";
 
 const MAX_WAKES = 20; // 你一直不说话、也不塞纸条，它最多自己醒这么多次，省钱
 
@@ -30,6 +31,7 @@ export default function (pi: ExtensionAPI) {
   const heard = new Set<string>(); // 看到过的纸条和你约的事。同一张出错重试，不算你又说了话
   let skipped = 0; // 有一条闲聊在排队时，又到点了几次
   let fetching = false; // 正在拿热榜
+  let asking = false; // 正在做口味小结。你还没点头，不许动长期记忆
   const nextChat = () => lastChat + chatMinutes() * 60_000; // 每次都重新读文件，所以能热更新
 
   // 看板上的卡片。名字就是命令：alarm → /aoa:alarm
@@ -55,6 +57,8 @@ export default function (pi: ExtensionAPI) {
       for (const alarm of due) addTask(alarmFrom(alarm), alarm.topic === undefined ? `${alarm.what}${late(alarm.at)}` : `闲聊：${alarm.topic || HOT}`);
       saveAlarms(loadAlarms().filter((alarm) => alarm.at > now));
     }
+
+    noticeTaste(); // 你刚打完分，攒够了就放进收件箱
 
     // 2. 来了新纸条，或者你约的事到点了：等于你说了句话，歇着也要起来做
     const fresh = tasks(" ").filter(fromPerson).map(taskName).filter((name) => !heard.has(name));
@@ -88,7 +92,10 @@ export default function (pi: ExtensionAPI) {
       doing = mark(next, " ", "~");
       failed = true; // 先当作没成功，等模型正常说完再改
       const topic = chatTopic(next);
-      if (topic === undefined) wake(taskPrompt(next), taskName(next));
+      const taste = tasteMark(next);
+      asking = taste !== undefined;
+      if (taste) wake(tastePrompt(taste), taskName(next));
+      else if (topic === undefined) wake(taskPrompt(next), taskName(next));
       else {
         const why = hotChat(topic || HOT); // 闲聊：递上候选，让它挑
         const { style, topics } = loadOffer()!;
@@ -114,7 +121,12 @@ export default function (pi: ExtensionAPI) {
     const last: any = event.messages.findLast((message) => message.role === "assistant");
     failed = !last || last.stopReason === "error";
     keepChat(event.messages, chatTopic(doing) !== undefined); // 闲聊的正文，留在看板上
+    if (asking && keepQuestion(event.messages)) lastChat = Date.now() + 2 * 60_000; // 问了你，闲聊就晚两分钟来，别把问题顶走
+    asking = false;
   });
+  // 提示词说了“先别记”，但那只是提醒。这里是硬拦：你回话以前，写不进去也删不掉
+  pi.on("tool_call", ({ toolName }) =>
+    asking && ["remember", "forget"].includes(toolName) ? { block: true, reason: "还没问过用户。先问“要我记住吗？”，等用户回话" } : undefined);
 
   // ── 回来了，先打个招呼 ────────────────────────
   function greet() {
@@ -140,5 +152,8 @@ export default function (pi: ExtensionAPI) {
     ticker = setInterval(() => tick(ctx), 1000);
   });
   pi.on("session_shutdown", () => clearInterval(ticker));
-  pi.on("input", youSpoke);
+  pi.on("input", () => {
+    asking = false;
+    youSpoke();
+  });
 }

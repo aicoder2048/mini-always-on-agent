@@ -82,7 +82,7 @@ inbox:
 
 # 打开它的家看看：闹钟、收件箱、聊过的、记忆
 peek:
-    @for f in home/timer.txt home/alarms.json home/inbox.md home/smalltalk-topics.md four-corners/context/memory.md; do echo "── $f"; cat "$f" 2>/dev/null || echo "（还没有）"; echo; done; echo "── home/smalltalk.json（最新一条，全部用 /aoa:smalltalk 看）"; tail -n 9 home/smalltalk.json 2>/dev/null || echo "（还没有）"
+    @for f in home/timer.txt home/alarms.json home/inbox.md home/smalltalk-topics.md home/smalltalk-asked.md four-corners/context/memory.md; do echo "── $f"; cat "$f" 2>/dev/null || echo "（还没有）"; echo; done; echo "── home/smalltalk.json（最新一条，全部用 /aoa:smalltalk 看）"; tail -n 9 home/smalltalk.json 2>/dev/null || echo "（还没有）"
 
 # 只清空闲聊的正文（v4）。聊过的标题还留着，免得又聊一遍；记忆、纸条、闹钟都不动
 [confirm("以前的闲聊会删掉，找不回来。确定吗？(y/N)")]
@@ -96,7 +96,7 @@ compare a b:
 # 清空它的家，它会忘掉一切
 [confirm("它会忘掉所有约定、纸条和记忆。确定吗？(y/N)")]
 reset:
-    @rm -f home/timer.txt home/alarms.json home/inbox.md four-corners/context/memory.md home/last_seen.txt home/hot.json home/offer.json home/smalltalk-topics.md home/smalltalk.json home/dashboard.txt && echo "清空了"
+    @rm -f home/timer.txt home/alarms.json home/inbox.md four-corners/context/memory.md home/last_seen.txt home/hot.json home/offer.json home/smalltalk-topics.md home/smalltalk.json home/smalltalk-asked.md home/dashboard.txt && echo "清空了"
 
 # 不联网的自动检查（老师用）
 test:

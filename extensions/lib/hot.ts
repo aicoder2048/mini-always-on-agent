@@ -65,7 +65,8 @@ export const chatted = () =>
     return title ? [{ day, style, title, mark }] : [];
   });
 
-// 赞和踩：写在聊过的那行末尾，再按一次就取消。只用来挑话题，不进长期记忆
+// 赞和踩：写在聊过的那行末尾，再按一次就取消。这里只用来挑话题；攒够了会问你要不要记住，见 taste.ts
+export const lastRate = { at: 0, count: 0 }; // 最近一次打分的时间，一共打了几次
 export function rate(title: string, mark: string) {
   const all = read("smalltalk-topics.md").split("\n");
   const at = all.findLastIndex((line) => line.includes(`｜${title}｜`));
@@ -73,6 +74,8 @@ export function rate(title: string, mark: string) {
   const [, line, old] = all[at].match(/^(.*?)(?:｜(👍|👎))?$/u)!;
   all[at] = old === mark ? line : `${line}｜${mark}`;
   writeFileSync(file("smalltalk-topics.md"), all.join("\n"));
+  lastRate.at = Date.now();
+  lastRate.count++;
 }
 // 最近赞过、踩过的各 10 条，下次挑话题时递给它。每 5 次有一次不给看赞过的，免得越聊越窄
 function taste(mark: string) {
