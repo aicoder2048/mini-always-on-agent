@@ -1,8 +1,9 @@
 // 小帮手：聊天窗里，“叫醒”和工具各收成一行，正文才看得清。按 Ctrl+O 展开全文。
 // 每一段用自己那张卡片的颜色：叫醒是蓝（进了上下文），思考是紫（大模型），工具是绿，闲聊是橙。
 // 只改屏幕上怎么画，发给大模型的内容一个字也没变。
+import { stripVTControlCharacters } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Container, Text, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { Container, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { COLORS } from "./bento.ts";
 import { oneLine } from "./files.ts";
 
@@ -15,6 +16,17 @@ const row = (text: string, pad: number, color: Color, hint = "") => ({
     const left = " ".repeat(pad) + text;
     const room = width - visibleWidth(left) - visibleWidth(hint) - pad;
     return [paint(color, truncateToWidth(hint && room > 1 ? `${left}${" ".repeat(room)}${hint}` : left, width, "…", true))];
+  },
+  invalidate() {},
+});
+// 展开：上下两格，上格是收起时的那行标题，下格是内容。most 是下格最多几行
+const table = (title: ReturnType<typeof row>, text: string, pad: number, color: Color, most = Infinity) => ({
+  render(width: number) {
+    const short = stripVTControlCharacters(text).replaceAll("\t", "  ").replace(/https?:\/\/[^\s)\]]{60,}/g, (url) => `${url.slice(0, 50)}…`); // 网址太长，占好几行
+    const all = wrapTextWithAnsi(short, Math.max(1, width - 2 * pad));
+    const more = all.length > most ? [`…… 还有 ${all.length - most} 行，这里不显示，它都收到了`] : [];
+    const line = "─".repeat(Math.max(0, width - 2 * pad));
+    return [...title.render(width), ...[line, ...all.slice(0, most), ...more].flatMap((words) => row(words, pad, color).render(width))];
   },
   invalidate() {},
 });
@@ -37,37 +49,26 @@ export function oneLiners(pi: ExtensionAPI) {
     if (!message.details?.short) return undefined; // 用 Pi 原来的画法
     const key = (keyText?.("app.tools.expand") || "ctrl+o").replace(/\b[a-z]/g, (letter: string) => letter.toUpperCase());
     const title = row(`⏰ 叫醒 · ${oneLine(message.details.short)}`, outputPad, COLORS.context, `${key} ${expanded ? "收起" : "展开"}`);
-    if (!expanded) return title;
-    // 展开：还是蓝色，下面接上它收到的全文
-    return {
-      render: (width: number) => [
-        ...title.render(width),
-        ...["", ...wrapTextWithAnsi(message.content, Math.max(1, width - 2 * outputPad)), ""].flatMap((line) => row(line, outputPad, COLORS.context).render(width)),
-      ],
-      invalidate() {},
-    };
+    return expanded ? table(title, message.content, outputPad, COLORS.context) : title;
   });
 
   pi.on("session_start", (_event, ctx) => ctx.ui.setHiddenThinkingLabel(paint(COLORS.model, " 💭 思考 ")));
   pi.registerMarkdownTransformer((text, { availableWidth }) => colorChat(text, availableWidth), { messageTypes: ["assistant"] });
 
-  pi.registerToolRenderer((name, next) => {
-    const full = next();
-    const line = (theme: any, pad: number, words: string, bad = false) =>
-      row(bad ? theme.fg("error", `❌ ${name}${words && ` · ${oneLine(words)}`}`) : `🔧 ${name}${words && ` · ${oneLine(words)}`}`, pad, bad ? FAILED : COLORS.tools);
+  pi.registerToolRenderer((name) => {
+    const title = (pad: number, words: string, bad = false) => row(`${bad ? "❌" : "🔧"} ${name}${words && ` · ${oneLine(words)}`}`, pad, bad ? FAILED : COLORS.tools);
     return {
       renderShell: "self",
       // 还没有结果时，这一行由“请求”来画；有了结果，就由“结果”来画
-      renderCall(args: any, theme: any, context: any) {
-        if (context.expanded) return full?.renderCall?.(args, theme, { ...context, lastComponent: undefined }) ?? new Text(theme.bold(`${name} ${JSON.stringify(args)}`), context.outputPad, 0);
-        return context.isPartial ? line(theme, context.outputPad, asked(args ?? {})) : nothing();
-      },
-      renderResult(result: any, options: any, theme: any, context: any) {
-        if (context.expanded) return full?.renderResult?.(result, options, theme, { ...context, lastComponent: undefined }) ?? new Text(textOf(result), context.outputPad, 0);
-        if (context.isPartial) return nothing();
-        const bad = context.isError || result.details?.error;
-        if (bad) return line(theme, context.outputPad, textOf(result) || String(result.details?.error ?? "出错了"), true);
-        return line(theme, context.outputPad, asked(context.args ?? {}) || textOf(result).trim().split("\n")[0]);
+      renderCall: (args: any, _theme: any, { isPartial, outputPad }: any) => (isPartial ? title(outputPad, asked(args ?? {})) : nothing()),
+      renderResult(result: any, _options: any, _theme: any, { args, expanded, isPartial, isError, outputPad }: any) {
+        if (isPartial) return nothing();
+        const bad = Boolean(isError || result.details?.error);
+        const text = textOf(result).trim() || String(result.details?.error ?? "");
+        const top = title(outputPad, bad ? text || "出错了" : asked(args ?? {}) || text.split("\n")[0], bad);
+        if (!expanded) return top;
+        const request = Object.keys(args ?? {}).length ? `请求：${JSON.stringify(args)}\n\n` : "";
+        return table(top, `${request}${text}`, outputPad, bad ? FAILED : COLORS.tools, 20);
       },
     };
   });

@@ -1252,23 +1252,34 @@ test("v4 闲聊正文涂成一整块橙色，有特殊符号也不乱；别的�
   a.quit();
 });
 
-test("v4 工具收成一行，出错是红的，展开交回原来的画法", async () => {
+test("v4 工具收成一行，出错是深红；展开是上下两格：上格还是那行标题，下格是请求和结果", async () => {
   const a = await boot(4);
-  const original = { renderCall: () => ({ render: () => ["原来的请求"] }), renderResult: () => ({ render: () => ["原来的结果"] }) };
-  const show = (name: string, args: any, words: string, more: any = {}, full: any = original) => {
-    const tool = a.paint.tool(name, () => full);
+  const raw = (name: string, args: any, words: string, more: any = {}, width = 60): string[] => {
+    const tool = a.paint.tool(name, () => null);
     const context = { args, expanded: false, isPartial: false, isError: false, outputPad: 1, ...more };
     const result = { content: [{ type: "text", text: words }], details: more.details };
-    return [...tool.renderCall(args, theme, context).render(60), ...tool.renderResult(result, context, theme, context).render(60)].map(stripVTControlCharacters).map((line) => line.trimEnd());
+    return [...tool.renderCall(args, theme, context).render(width), ...tool.renderResult(result, context, theme, context).render(width)];
   };
+  const show = (...args: Parameters<typeof raw>) => raw(...args).map(stripVTControlCharacters).map((line) => line.trimEnd());
   assert.deepEqual(show("look_clock", {}, "🕙 10:00:00\n2026年"), [" 🔧 look_clock · 🕙 10:00:00"]);
   assert.deepEqual(show("web_search", { queries: ["猫", "狗"] }, "一大段"), [" 🔧 web_search · 猫、狗"]);
-  assert.match(show("web_search", { query: "猫" }, "没有网", { isError: true }).join("|"), /^ 红.*web_search · 没有网$/);
-  assert.match(show("web_search", { query: "猫" }, "超额了", { details: { error: "超额了" } }).join("|"), /红.*超额了/);
+  assert.match(raw("web_search", { query: "猫" }, "没有网", { isError: true }).join("|"), /48;5;52;.*❌ web_search · 没有网/);
+  assert.match(show("web_search", { query: "猫" }, "", { details: { error: "超额了" } }).join("|"), /❌ web_search · 超额了/);
   assert.equal(show("web_search", { query: "猫" }, "", { isPartial: true }).length, 1);
   assert.equal(show("web_search", { query: "长".repeat(200) }, "").length, 1);
-  assert.deepEqual(show("web_search", { query: "猫" }, "", { expanded: true }), ["原来的请求", "原来的结果"]);
-  assert.match(show("look_clock", {}, "第一行\n第二行", { expanded: true }, null).join("|"), /look_clock.*第一行.*第二行/);
+
+  const open = { expanded: true };
+  assert.deepEqual(show("look_clock", {}, "🕙 10:00:00\n2026年", open), [" 🔧 look_clock · 🕙 10:00:00", ` ${"─".repeat(58)}`, " 🕙 10:00:00", " 2026年"]);
+  assert.match(show("pick_topic", { number: 2 }, `🔥 挑好了\n链接：https://a.cn/${"x".repeat(300)}`, open).join("|"), /🔥 挑好了\| ─+\| 请求：\{"number":2\}\|\| 🔥 挑好了\| 链接：https:\/\/a\.cn\/x+…$/);
+  const long = show("web_search", { query: "猫" }, "一行\n".repeat(100), open);
+  assert.equal(long.length, 2 + 20 + 1);
+  assert.match(long.at(-1)!, /还有 82 行/);
+  assert.match(show("web_search", { query: "猫" }, "第一行\n第二行", { ...open, isError: true }).join("|"), /❌[^]*第二行/);
+  for (const width of [1, 10, 60, 200]) for (const line of raw("look_clock", {}, "🕙 10:00:00\n2026年", open, width)) {
+    assert.equal(visibleWidth(line), width);
+    assert.match(line, /48;5;22;/);
+  }
+  assert.equal(show("web_search", { query: "猫" }, "", { ...open, isPartial: true }).length, 1);
   a.quit();
 });
 
