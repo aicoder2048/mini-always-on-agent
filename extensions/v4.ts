@@ -9,7 +9,7 @@
 import { writeFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type Cards, board, statusLine } from "./lib/bento.ts";
-import { chatCard, keepChat } from "./lib/smalltalk.ts";
+import { chatCard, keepChat, links } from "./lib/smalltalk.ts";
 import { alarmCard, hotCard, inboxCard, memoryCard } from "./lib/cards.ts";
 import { addSwitch, anyShown, shown } from "./lib/dashboard.ts";
 import { NAME, addTask, alarmFrom, chatMinutes, chatTopic, chatWaiting, clock, fromPerson, file, howLong, late, loadAlarms, mark, openHome, read, saveAlarms, taskName, taskPrompt, tasks } from "./lib/files.ts";
@@ -120,7 +120,8 @@ export default function (pi: ExtensionAPI) {
   pi.on("agent_end", (event) => {
     const last: any = event.messages.findLast((message) => message.role === "assistant");
     failed = !last || last.stopReason === "error";
-    keepChat(event.messages, chatTopic(doing) !== undefined); // 闲聊的正文，留在看板上
+    const chat = keepChat(event.messages, chatTopic(doing) !== undefined); // 闲聊的正文，留在看板上
+    if (chat && links(chat).length) pi.appendEntry("闲聊链接", { links: links(chat) }); // 聊天窗里也能点
     if (asking && keepQuestion(event.messages)) lastChat = Date.now() + 2 * 60_000; // 问了你，闲聊就晚两分钟来，别把问题顶走
     asking = false;
   });

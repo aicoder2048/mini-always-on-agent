@@ -81,6 +81,7 @@ async function boot(version: number, { greet = false, reason = "startup" } = {})
   const paint: Record<string, any> = {}; // 聊天窗里怎么画：叫醒、工具
   const messages: any[] = [];
   const told: string[] = []; // 弹出来的提示
+  const entries: any[] = []; // 只画在聊天窗里、不发给模型的
   let below = ""; // 放在输入框下面的是哪个
   let corners: any;
   // 发给大模型之前，Pi 会先发 context 事件
@@ -115,6 +116,8 @@ async function boot(version: number, { greet = false, reason = "startup" } = {})
     registerMessageRenderer: (name: string, fn: Function) => (paint[name] = fn),
     registerToolRenderer: (fn: Function) => (paint.tool = fn),
     registerMarkdownTransformer: (fn: Function) => (paint.chat = fn),
+    registerEntryRenderer: (name: string, fn: Function) => (paint[name] = fn),
+    appendEntry: (name: string, data: any) => entries.push({ name, data }),
     sendMessage: (message: any, options: any) => {
       assert.equal(options.triggerTurn, true);
       wakes.push(message.content);
@@ -138,6 +141,7 @@ async function boot(version: number, { greet = false, reason = "startup" } = {})
     popup: (width = 90): string[] | undefined => popup?.render(width).map(stripVTControlCharacters),
     press: (key: string) => popup.handleInput(key),
     told,
+    entries,
     complete: (typed: string) => commands["aoa:dashboard"].getArgumentCompletions(typed)?.map((it: any) => it.value),
     dashboard: (args = "") => commands["aoa:dashboard"].handler(args, ctx),
     status: () => widgets[below],
@@ -182,7 +186,7 @@ for (const version of [0, 1, 2, 3, 4]) {
     const list = command.match(/four-corners\/tools\/v\d\.txt/)![0];
     const named = readFileSync(list, "utf8").split("\n").filter((line) => /^[a-z]/.test(line) && !["web_search", "fetch_content"].includes(line));
     const installed: string[] = [];
-    const pi = { on() {}, registerCommand() {}, registerMessageRenderer() {}, registerToolRenderer() {}, registerMarkdownTransformer() {}, registerTool: (tool: any) => installed.push(tool.name) };
+    const pi = { on() {}, registerCommand() {}, registerMessageRenderer() {}, registerToolRenderer() {}, registerMarkdownTransformer() {}, registerEntryRenderer() {}, registerTool: (tool: any) => installed.push(tool.name) };
     for (const path of extensions(version)) (await import(`../${path}?${copy++}`)).default(pi);
     assert.deepEqual(installed.sort(), named.sort());
   });
@@ -1000,6 +1004,50 @@ test("v4 原文链接由代码加上；没有链接就不写；终端点不了�
   assert.doesNotMatch(a.drawChat(100).join("\n"), /🌐/);
   setCapabilityOverrides({});
   resetCapabilitiesCache();
+  a.quit();
+});
+
+test("v4 用到的资料：网址在搜索结果里才给链接，编的不给；正文里不留网址；没有原文也有链接", async () => {
+  topics("睡觉", "甲", "乙", "丙", "丁");
+  const a = await boot(4);
+  await settle();
+  setCapabilityOverrides({ hyperlinks: true });
+  const search = { role: "toolResult", toolName: "web_search", content: [{ type: "text", text: "**Provider:** exa\n\n小鼠少睡七成\nSource: Mice [slept] less | ScienceDaily (https://s.com/a_(1).htm)\nPublished: 2026-11-22\n\n别的\nSource: 没用到 (https://no.com/)\n\nSource: 第三个 (https://third.com/)" }] };
+  note("10:00:00 纸条｜闲聊");
+  pass(1_000);
+  const picked = { role: "toolResult", toolName: "pick_topic", ...(await a.use("pick_topic", { number: 1 })) };
+  const said = "🕙 10:00:00\n\n🔥 睡觉\n\n💡 小鼠少睡七成。\n\n❓ 你呢？\n\n📚 https://s.com/a_(1).htm\n\nhttps://fake.com/\nhttps://no.com/";
+  a.finish("stop", said, picked, search);
+  pass(1_000);
+  assert.deepEqual(a.entries, [{ name: "闲聊链接", data: { links: [{ url: "https://s.com/a_(1).htm", words: "📚 Mice [slept] less | ScienceDaily" }, { url: "https://no.com/", words: "📚 没用到" }] } }]);
+  assert.doesNotMatch(text("smalltalk.json"), /fake|third/);
+  assert.doesNotMatch(a.paint.chat(said, { availableWidth: 60 }), /📚|http/);
+  assert.match(a.drawChat(100).join("\n"), /https:\/\/s\.com[^]*📚 资料/);
+  await a.open("smalltalk");
+  assert.match(a.popup()!.join("\n"), /💡 小鼠少睡七成[^]*📚 Mice/);
+  for (const hyperlinks of [true, false]) {
+    setCapabilityOverrides({ hyperlinks });
+    for (const width of [10, 60, 200]) for (const line of a.paint["闲聊链接"](a.entries[0]).render(width)) {
+      assert.equal(visibleWidth(line), width);
+      assert.match(line, /48;5;130/);
+    }
+  }
+  assert.match(a.paint["闲聊链接"](a.entries[0]).render(60).join(""), /https:\/\/s\.com/); // 点不了的终端，写出网址
+  setCapabilityOverrides({});
+  resetCapabilitiesCache();
+  a.quit();
+});
+
+test("v4 用到的资料就是原文时，只给一个链接", async () => {
+  online({ algolia: PAGES.algolia });
+  const a = await boot(4);
+  await settle();
+  note("10:00:00 纸条｜闲聊");
+  pass(1_000);
+  const picked = { role: "toolResult", toolName: "pick_topic", ...(await a.use("pick_topic", { number: 1 })) };
+  const search = { role: "toolResult", toolName: "web_search", content: [{ type: "text", text: "Source: Ladybird (https://l.dev)" }] };
+  a.finish("stop", `${SAID}\n\n📚 https://l.dev`, picked, search);
+  assert.deepEqual(a.entries[0].data.links, [{ url: "https://l.dev", words: "🌐 打开原文" }]);
   a.quit();
 });
 

@@ -3,9 +3,10 @@
 // 只改屏幕上怎么画，发给大模型的内容一个字也没变。
 import { stripVTControlCharacters } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Container, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { Container, getCapabilities, hyperlink, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { COLORS } from "./bento.ts";
 import { oneLine } from "./files.ts";
+import { withoutSources } from "./smalltalk.ts";
 
 type Color = { back: number; front: number };
 const FAILED = { back: 52, front: 231 };
@@ -33,7 +34,7 @@ const table = (title: ReturnType<typeof row>, text: string, pad: number, color: 
 // 闲聊的正文：第一行是钟面，后面有 🔥。自己折行、补满空白，才能涂成一整块
 export function colorChat(text: string, width: number) {
   if (!/^[🕐-🕧🕛]/u.test(text) || width < 4) return text;
-  return text.replaceAll("**", "").split("\n").flatMap((line) => (line.trim() ? wrapTextWithAnsi(line.trim(), width - 2) : [""]))
+  return withoutSources(text).replaceAll("**", "").split("\n").flatMap((line) => (line.trim() ? wrapTextWithAnsi(line.trim(), width - 2) : [""]))
     .map((line) => {
       const space = "\u00a0".repeat(Math.max(0, width - 1 - visibleWidth(line))); // 普通空格会被 Markdown 吃掉
       return paint(COLORS.chat, `\u00a0${line.replace(/[\\`*_\]<>~&$]/g, "\\$&")}${space}`); // 加 \\，免得被当成 Markdown 记号。[ 不加，不然会被当成公式
@@ -54,6 +55,15 @@ export function oneLiners(pi: ExtensionAPI) {
 
   pi.on("session_start", (_event, ctx) => ctx.ui.setHiddenThinkingLabel(paint(COLORS.model, " 💭 思考 ")));
   pi.registerMarkdownTransformer((text, { availableWidth }) => colorChat(text, availableWidth), { messageTypes: ["assistant"] });
+
+  // 闲聊的链接：接在正文下面，一行一个。只画在屏幕上，不发给模型
+  pi.registerEntryRenderer("闲聊链接", (entry: any) => ({
+    render: (width: number) => (entry.data?.links ?? []).flatMap(({ url, words }: any) =>
+      getCapabilities().hyperlinks
+        ? [paint(COLORS.chat, hyperlink(truncateToWidth(` ${oneLine(words)}`, width, "…", true), url))]
+        : wrapTextWithAnsi(`${oneLine(words)} ${url}`, Math.max(1, width - 2)).flatMap((line) => row(line, 1, COLORS.chat).render(width))),
+    invalidate() {},
+  }));
 
   pi.registerToolRenderer((name) => {
     const title = (pad: number, words: string, bad = false) => row(`${bad ? "❌" : "🔧"} ${name}${words && ` · ${oneLine(words)}`}`, pad, bad ? FAILED : COLORS.tools);
