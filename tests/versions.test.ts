@@ -1064,20 +1064,24 @@ test("v4 B站热搜的链接写明是搜索", async () => {
   a.quit();
 });
 
-test("v4 闲聊浮窗：左右键一条一条翻，翻到头不越界，只留最近 50 条", async () => {
+// 以前聊过这么多条
+const talked = (count: number) => writeFileSync(at("smalltalk.json"), JSON.stringify(Array.from({ length: count }, (_, i) => ({ at: i, style: "", title: `旧${i + 1}号`, source: "", url: "", text: `🔥 第${i + 1}次` }))));
+
+test("v4 闲聊浮窗：左右键一条一条翻，翻到头不越界，最多留 500 条", async () => {
+  talked(499);
   topics("甲", "乙", "丙", "丁", "戊");
   const a = await boot(4);
   await settle();
-  for (let i = 1; i <= 52; i++) await speak(a, `🔥 第${i}次\n\n❓ 好吗`);
+  for (let i = 500; i <= 502; i++) await speak(a, `🔥 第${i}次\n\n❓ 好吗`);
   const shown = () => a.popup()!.join("\n");
   await a.open("smalltalk");
-  assert.match(shown(), /第 50 \/ 50 条[^]*第52次/);
+  assert.match(shown(), /第 500 \/ 500 条[^]*第502次/);
   a.press("\x1b[C");
-  assert.match(shown(), /第52次/);
+  assert.match(shown(), /第502次/);
   a.press("\x1b[D");
-  assert.match(shown(), /第 49 \/ 50 条[^]*第51次/);
-  for (let i = 0; i < 60; i++) a.press("\x1b[D");
-  assert.match(shown(), /第 1 \/ 50 条[^]*第3次/);
+  assert.match(shown(), /第 499 \/ 500 条[^]*第501次/);
+  for (let i = 0; i < 510; i++) (a.press("\x1b[D"), shown());
+  assert.match(shown(), /第 1 \/ 500 条[^]*第3次/);
   a.quit();
 });
 
@@ -1141,17 +1145,36 @@ test("v4 忘了用 pick_topic 的那条没有标题，不能打分，也不提�
   a.quit();
 });
 
+test("v4 闲聊满了：先删最旧的，赞过的不删；全是赞过的，新的也留得下", async () => {
+  topics("甲", "乙", "丙", "丁", "戊");
+  const rate = (count: number) => writeFileSync(at("smalltalk-topics.md"), Array.from({ length: count }, (_, i) => `- 2026-01-01 10:00:00 猜一猜｜旧${i + 1}号｜Hacker News｜👍\n`).join(""));
+  const left = () => JSON.parse(text("smalltalk.json")).map((chat: any) => chat.text);
+  const a = await boot(4);
+  await settle();
+  talked(500);
+  rate(2);
+  await speak(a, "🔥 新的");
+  assert.equal(left().length, 500);
+  assert.deepEqual(left().slice(0, 3), ["🔥 第1次", "🔥 第2次", "🔥 第4次"]);
+  assert.equal(left().at(-1), "🔥 新的");
+  talked(500);
+  rate(500);
+  await speak(a, "🔥 新的");
+  assert.equal(left().length, 501);
+  a.quit();
+});
+
 test("v4 正看着一条时来了新的，不会跳走，免得赞错", async () => {
   topics("甲", "乙", "丙", "丁", "戊");
   const a = await boot(4);
   await settle();
-  for (let i = 1; i <= 50; i++) await speak(a, `🔥 第${i}次\n\n❓ 好吗`);
+  talked(500);
   await a.open("smalltalk");
-  assert.match(a.popup()!.join("\n"), /第50次/);
-  await speak(a, "🔥 第51次\n\n❓ 好吗");
-  assert.match(a.popup()!.join("\n"), /第 49 \/ 50 条[^]*第50次/);
+  assert.match(a.popup()!.join("\n"), /第500次/);
+  await speak(a, "🔥 第501次\n\n❓ 好吗");
+  assert.match(a.popup()!.join("\n"), /第 499 \/ 500 条[^]*第500次/);
   a.press("\x1b[C");
-  assert.match(a.popup()!.join("\n"), /第51次/);
+  assert.match(a.popup()!.join("\n"), /第501次/);
   a.quit();
 });
 

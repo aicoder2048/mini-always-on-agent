@@ -8,7 +8,7 @@ import { chatted, rate } from "./hot.ts";
 
 type Link = { url: string; words: string };
 type Chat = { at: number; style: string; title: string; source: string; url: string; text: string; read?: Link[] }; // read：用到的资料
-const KEEP = 50; // 只留最近几条
+const KEEP = 500; // 最多留几条。满了先删最旧的，赞过的不删
 
 export const loadChats = (): Chat[] => JSON.parse(read("smalltalk.json") || "[]");
 
@@ -20,8 +20,15 @@ export function keepChat(messages: any[], isChat: boolean) {
   const text = stripVTControlCharacters(parts.map((part: any) => (part.type === "text" ? part.text : "")).join("\n")).trim();
   if (last?.stopReason !== "stop" || !text || !(topic || isChat)) return undefined;
   const chat: Chat = { at: Date.now(), style: "", title: "", source: "", url: "", ...topic, text: withoutSources(text), read: sources(text, messages) };
-  writeFileSync(file("smalltalk.json"), JSON.stringify([...loadChats(), chat].slice(-KEEP), null, 2));
+  writeFileSync(file("smalltalk.json"), JSON.stringify([...makeRoom(loadChats()), chat], null, 2));
   return chat;
+}
+
+// 给新的一条腾地方
+function makeRoom(chats: Chat[]) {
+  const marks = new Map(chatted().map(({ title, mark }) => [title, mark]));
+  let extra = chats.length + 1 - KEEP;
+  return chats.filter(({ title }) => extra <= 0 || marks.get(title) === "👍" || extra-- <= 0);
 }
 
 // 📚 那几行是它说用了哪些资料。网址要真的在搜索结果里才算，免得抄错或者编一个
@@ -62,7 +69,7 @@ export function chatCard(): Card {
   const chat = chats.at(-1);
   const go = chat && getCapabilities().hyperlinks ? links(chat)[0] : undefined;
   const words = !go ? "" : go.words.startsWith("📚") ? "📚 资料" : chat!.source === "B站热搜" ? "🌐 搜一搜" : "🌐 原文";
-  const pages = chats.map((chat) => {
+  const pages = () => chats.map((chat) => {
     const all = links(chat).map(({ url, words }) => `\n\n[${words.replace(/[\\[\]]/g, " ")}](${url.replace(/\(/g, "%28").replace(/\)/g, "%29")})`).join("");
     const from = [new Date(chat.at).toLocaleString("sv-SE").slice(0, 16), chat.style].filter(Boolean).join(" · ");
     return `${chat.text}${all}\n\n---\n\n${from}`;

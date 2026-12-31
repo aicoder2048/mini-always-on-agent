@@ -85,7 +85,7 @@ peek:
     @for f in home/timer.txt home/alarms.json home/inbox.md home/smalltalk-topics.md home/smalltalk-asked.md four-corners/context/memory.md; do echo "── $f"; cat "$f" 2>/dev/null || echo "（还没有）"; echo; done; echo "── home/smalltalk.json（最新一条，全部用 /aoa:smalltalk 看）"; tail -n 9 home/smalltalk.json 2>/dev/null || echo "（还没有）"
 
 # 只清空闲聊的正文（v4）。聊过的标题还留着，免得又聊一遍；记忆、纸条、闹钟都不动
-[confirm("以前的闲聊会删掉，找不回来。确定吗？(y/N)")]
+[confirm("以前的闲聊会删掉，赞过的也删，找不回来。确定吗？(y/N)")]
 smalltalk-clear:
     @rm -f home/smalltalk.json && echo "闲聊清空了"
 

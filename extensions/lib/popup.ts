@@ -45,7 +45,8 @@ export function popup(card: () => Card, screen: () => number, redraw: () => void
     render(screenWidth: number) {
       const width = screenWidth - 8; // 左右各留四格空白，上下各留一行
       const inner = width - 8; // 边框左右各两格，里面再各空两格
-      const { title, file, color, page: text, pages = [], rate: rating } = card(); // 每次都重新拿，所以倒数会动
+      const { title, file, color, page: text, pages: all, rate: rating } = card();
+      const pages = all?.() ?? []; // 每次都重新拿，所以倒数会动
       const bar = (left: string, right: string) => {
         const gap = Math.max(1, width - 4 - visibleWidth(left) - visibleWidth(right));
         return titleBar(truncateToWidth(`  ${left}${" ".repeat(gap)}${right}  `, width, "", true), color);
