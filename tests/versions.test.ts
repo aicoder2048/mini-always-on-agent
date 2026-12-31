@@ -1031,6 +1031,80 @@ test("v4 闲聊浮窗：左右键一条一条翻，翻到头不越界，只留�
   a.quit();
 });
 
+test("v4 赞和踩：记在聊过的那行末尾，再按一次取消，换一个就改；浮窗上看得见，重开还在", async () => {
+  online(PAGES);
+  const a = await boot(4);
+  await settle();
+  await speak(a);
+  const saved = text("smalltalk-topics.md").trimEnd();
+  const shown = () => stripVTControlCharacters(a.popup()!.join("\n"));
+  await a.open("smalltalk");
+  assert.match(shown(), /\+ 赞 · - 踩/);
+  a.press("+");
+  assert.equal(text("smalltalk-topics.md"), `${saved}｜👍\n`);
+  assert.match(shown(), /👍 第 1 \/ 1 条/);
+  a.press("-");
+  assert.equal(text("smalltalk-topics.md"), `${saved}｜👎\n`);
+  a.press("-");
+  assert.equal(text("smalltalk-topics.md"), `${saved}\n`);
+  assert.doesNotMatch(shown(), /👍|👎/);
+  a.press("=");
+  a.quit();
+  const again = await boot(4);
+  await again.open("smalltalk");
+  assert.match(stripVTControlCharacters(again.popup()!.join("\n")), /👍 第 1/);
+  assert.equal(text(MEMORY), ""); // 不进长期记忆
+  again.quit();
+});
+
+test("v4 赞和踩：下次挑话题时递给它；没按过的不算；每 5 次有一次换新方向", async () => {
+  topics("甲", "乙", "丙", "丁", "戊");
+  const past = (count: number) => writeFileSync(at("smalltalk-topics.md"), Array.from({ length: count }, (_, i) => `- 2026-01-01 10:00:00 猜一猜｜旧${i}号｜Hacker News${["｜👍", "｜👎", ""][i] ?? ""}\n`).join(""));
+  const ask = async (count: number) => {
+    past(count);
+    const a = await boot(4);
+    await settle();
+    note("10:00:00 纸条｜闲聊");
+    pass(1_000);
+    const why = a.wakes.at(-1)!;
+    a.finish();
+    pass(1_000);
+    a.quit();
+    return why;
+  };
+  assert.match(await ask(3), /👍 赞过：\n- 旧0号\n\n👎 踩过：\n- 旧1号\n\n/);
+  const fresh = await ask(4);
+  assert.match(fresh, /👍 赞过：\n（这次先不看，换个新方向）/);
+  assert.match(fresh, /👎 踩过：\n- 旧1号/);
+  assert.match(await ask(0), /👍 赞过：\n（还没有）\n\n👎 踩过：\n（还没有）/);
+});
+
+test("v4 忘了用 pick_topic 的那条没有标题，不能打分，也不提示", async () => {
+  online(PAGES);
+  const a = await boot(4);
+  await settle();
+  await speak(a, SAID, { number: 0 });
+  await a.open("smalltalk");
+  a.press("+");
+  assert.doesNotMatch(a.popup()!.join("\n"), /赞|👍/);
+  assert.equal(text("smalltalk-topics.md"), "");
+  a.quit();
+});
+
+test("v4 正看着一条时来了新的，不会跳走，免得赞错", async () => {
+  topics("甲", "乙", "丙", "丁", "戊");
+  const a = await boot(4);
+  await settle();
+  for (let i = 1; i <= 50; i++) await speak(a, `🔥 第${i}次\n\n❓ 好吗`);
+  await a.open("smalltalk");
+  assert.match(a.popup()!.join("\n"), /第50次/);
+  await speak(a, "🔥 第51次\n\n❓ 好吗");
+  assert.match(a.popup()!.join("\n"), /第 49 \/ 50 条[^]*第50次/);
+  a.press("\x1b[C");
+  assert.match(a.popup()!.join("\n"), /第51次/);
+  a.quit();
+});
+
 // ── v4：聊天窗里收成一行 ────────────────────────
 const theme = { fg: (color: string, words: string) => (color === "error" ? `红${words}` : words), bold: (words: string) => words };
 

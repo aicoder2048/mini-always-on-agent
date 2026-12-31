@@ -52,7 +52,7 @@ export function hotCard(): Card {
   const past = chatted();
   const age = triedAt ? `${howLong(Date.now() - triedAt)}前看的` : "正在拿热榜";
   const news = [`${count} 条热门`, age, failed.length ? `没拿到：${failed.join("、")}` : ""].filter(Boolean).join(" · ");
-  const page = () => `${news}\n\n## 聊过的 ${past.length} 条\n\n${list(past.slice(-20).reverse().map(({ day, style, title }) => `**${day}** ${style}：${title}`))}\n\n${Object.entries(sources)
+  const page = () => `${news}\n\n## 聊过的 ${past.length} 条\n\n${list(past.slice(-20).reverse().map(({ day, style, title, mark }) => `**${day}** ${style}：${title} ${mark}`.trim()))}\n\n${Object.entries(sources)
     .map(([name, { ok, topics }]) => `## ${name}${ok ? "" : "（这次没拿到，下面是上次的）"}\n\n${list(topics.map(({ title }) => title))}`).join("\n\n")}`;
   return { title: "热门话题", file: "home/hot.json", color: COLORS.hot, body: "", page };
 }

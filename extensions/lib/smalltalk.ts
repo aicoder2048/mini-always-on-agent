@@ -4,6 +4,7 @@ import { stripVTControlCharacters } from "node:util";
 import { getCapabilities, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { type Card, COLORS } from "./bento.ts";
 import { file, howLong, read } from "./files.ts";
+import { chatted, rate } from "./hot.ts";
 
 type Chat = { at: number; style: string; title: string; source: string; url: string; text: string };
 const KEEP = 50; // 只留最近几条
@@ -36,6 +37,8 @@ function body({ text, source }: Chat, width: number, link: string) {
   return [`${truncateToWidth(topic, room, "…", true)}${link && ` ${link}`}`, ...rest.map((line) => truncateToWidth(line, width, "…"))].map(stripVTControlCharacters).join("\n");
 }
 
+const KEYS: Record<string, string> = { "+": "👍", "=": "👍", "-": "👎" }; // = 和 + 是同一个键，不用按 Shift
+
 // 闲聊和热门话题合成一张：卡片上是最新一条；/aoa:smalltalk 翻以前的，一次一条；/aoa:hot-topics 看热榜
 export function chatCard(): Card {
   const chats = loadChats();
@@ -51,5 +54,9 @@ export function chatCard(): Card {
     title: "闲聊 · 热门话题", file: chat ? `共 ${chats.length} 条 · ${howLong(Date.now() - chat.at)}前` : "home/smalltalk.json", color: COLORS.chat,
     body: (width) => (chat ? body(chat, width, words) : "还没聊过"),
     rows: 3, link: go && { words, url: go.url }, also: "hot-topics", page: () => "还没聊过", pages,
+    rate: {
+      mark: (at) => chats[at]?.title ? chatted().findLast(({ title }) => title === chats[at].title)?.mark : undefined,
+      press: (at, key) => { if (chats[at]?.title && KEYS[key]) rate(chats[at].title, KEYS[key]); },
+    },
   };
 }

@@ -39,18 +39,24 @@ export function popup(card: () => Card, screen: () => number, redraw: () => void
   let top = 0; // 从第几行开始看
   let page = 1; // 一页几行
   let at = Infinity; // 有好几条时，正在看第几条。一打开是最新的
+  let reading: string | undefined; // 正在看的那条。来了新的、旧的挤掉了，也还停在它上面
+  let rate: Card["rate"]; // 打分用屏幕上这一条的，免得打错
   return {
     render(screenWidth: number) {
       const width = screenWidth - 8; // 左右各留四格空白，上下各留一行
       const inner = width - 8; // 边框左右各两格，里面再各空两格
-      const { title, file, color, page: text, pages = [] } = card(); // 每次都重新拿，所以倒数会动
+      const { title, file, color, page: text, pages = [], rate: rating } = card(); // 每次都重新拿，所以倒数会动
       const bar = (left: string, right: string) => {
         const gap = Math.max(1, width - 4 - visibleWidth(left) - visibleWidth(right));
         return titleBar(truncateToWidth(`  ${left}${" ".repeat(gap)}${right}  `, width, "", true), color);
       };
       const side = `\x1b[48;5;${color.edge}m  \x1b[0m`;
       const row = (line: string) => side + onPaper(`  ${truncateToWidth(line, inner, "", true)}  `) + side;
+      if (reading !== undefined && pages.includes(reading)) at = pages.indexOf(reading);
       at = Math.max(0, Math.min(at, pages.length - 1));
+      reading = pages[at];
+      rate = rating;
+      const mark = rate?.mark(at);
       markdown.setText(pages[at] ?? text());
       const lines = markdown.render(inner);
       page = Math.max(3, Math.min(lines.length, Math.floor(screen() * 0.9) - 6));
@@ -59,16 +65,17 @@ export function popup(card: () => Card, screen: () => number, redraw: () => void
       const body = Array.from({ length: page }, (_, i) => lines[top + i] ?? "");
       return [
         "",
-        bar(title, pages.length ? `第 ${at + 1} / ${pages.length} 条` : file),
+        bar(title, pages.length ? `${mark ? `${mark} ` : ""}第 ${at + 1} / ${pages.length} 条` : file),
         ...["", ...body, ""].map(row),
-        bar(`Esc 关闭${pages.length > 1 ? " · ← 更早 → 更新" : ""}${more ? " · ↑↓ 翻行 · 空格 翻页" : ""}`, more ? `${top + 1}–${top + page} / ${lines.length} 行` : ""),
+        bar(`Esc 关闭${pages.length > 1 ? " · ← 更早 → 更新" : ""}${mark === undefined ? "" : " · + 赞 · - 踩"}${more ? " · ↑↓ 翻行 · 空格 翻页" : ""}`, more ? `${top + 1}–${top + page} / ${lines.length} 行` : ""),
         "",
       ].map((line) => truncateToWidth(`    ${line}`, screenWidth, "", true));
     },
     handleInput(key: string) {
       if (matchesKey(key, "escape") || key === "q") return close();
-      if (matchesKey(key, "left")) at--, (top = 0);
-      if (matchesKey(key, "right")) at++, (top = 0);
+      if (matchesKey(key, "left")) at--, (top = 0), (reading = undefined);
+      if (matchesKey(key, "right")) at++, (top = 0), (reading = undefined);
+      rate?.press(at, key);
       if (matchesKey(key, "up")) top--;
       if (matchesKey(key, "down")) top++;
       if (matchesKey(key, "pageUp")) top -= page;

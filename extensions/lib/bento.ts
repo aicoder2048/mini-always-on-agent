@@ -18,7 +18,9 @@ export const COLORS = {
 };
 type Color = { back: number; front: number; edge: number };
 // 每张卡片都一样：标题和文件名、几行说明（可以看宽度决定写多少）、空一行、最后是命令。page 是浮窗里的内容（Markdown）
-export type Card = { title: string; file: string; color: Color; body: string | ((width: number) => string); page: () => string; pages?: string[]; rows?: number; link?: { words: string; url: string }; also?: string };
+export type Card = { title: string; file: string; color: Color; body: string | ((width: number) => string); page: () => string; pages?: string[]; rows?: number; link?: { words: string; url: string }; also?: string; rate?: Rate };
+// 给第几条打分：mark 是现在的分，不能打分就是 undefined；press 是按下了某个键
+export type Rate = { mark: (at: number) => string | undefined; press: (at: number, key: string) => void };
 // pages：浮窗里有好几条，左右翻。link：说明文字里能点的那几个字。also：右下角再放一个命令
 export type Cards = Record<string, (ctx: ExtensionContext) => Card>; // 名字就是命令：memory → /aoa:memory
 
