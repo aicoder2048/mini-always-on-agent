@@ -1194,7 +1194,7 @@ test("v4 口味小结：问了你，定时闲聊晚两分钟；没问就照常",
 // ── v4：聊天窗里收成一行 ────────────────────────
 const theme = { fg: (color: string, words: string) => (color === "error" ? `红${words}` : words), bold: (words: string) => words };
 
-test("v4 叫醒收成一行，展开就用 Pi 原来的画法；发给模型的还是全文", async () => {
+test("v4 叫醒收成一行，展开是全文，都是蓝色；发给模型的还是全文", async () => {
   online(PAGES);
   const a = await boot(4);
   await settle();
@@ -1205,7 +1205,18 @@ test("v4 叫醒收成一行，展开就用 Pi 原来的画法；发给模型的�
   const lines = draw(false).render(80);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /⏰ 叫醒 · 纸条｜闲聊 · .+ · 6 条候选/);
-  assert.equal(draw(true), undefined);
+  for (const width of [1, 30, 80]) {
+    const full: string[] = draw(true).render(width);
+    for (const line of full) {
+      assert.match(line, /48;5;24;/);
+      assert.equal(visibleWidth(line), width);
+    }
+    if (width < 30) continue;
+    const words = full.map(stripVTControlCharacters).join("").replace(/\s/g, "");
+    assert.ok(words.includes(message.content.replace(/\s/g, ""))); // 一个字也不少
+    if (width === 80) assert.match(words, /收起/); // 太窄就不写
+  }
+  assert.equal(draw(true, { ...message, details: undefined }), undefined);
   await speak(a, "好了", { number: 0, what: "报时" });
   assert.match(draw(false, a.messages.at(-1)).render(80)[0], /⏰ 叫醒 · 纸条｜报时/);
   a.quit();

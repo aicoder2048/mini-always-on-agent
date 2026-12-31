@@ -33,9 +33,20 @@ const textOf = (result: any) => (result.content ?? []).map((part: any) => part.t
 const asked = ({ queries, query, urls, url }: any) => [queries ?? query ?? urls ?? url ?? []].flat().join("、");
 
 export function oneLiners(pi: ExtensionAPI) {
-  pi.registerMessageRenderer("叫醒", (message: any, { expanded, outputPad, keyText }: any) =>
-    expanded || !message.details?.short ? undefined : row(`⏰ 叫醒 · ${oneLine(message.details.short)}`, outputPad, COLORS.context, `${(keyText?.("app.tools.expand") || "ctrl+o").replace(/\b[a-z]/g, (letter: string) => letter.toUpperCase())} 展开`), // undefined：用 Pi 原来的画法
-  );
+  pi.registerMessageRenderer("叫醒", (message: any, { expanded, outputPad, keyText }: any) => {
+    if (!message.details?.short) return undefined; // 用 Pi 原来的画法
+    const key = (keyText?.("app.tools.expand") || "ctrl+o").replace(/\b[a-z]/g, (letter: string) => letter.toUpperCase());
+    const title = row(`⏰ 叫醒 · ${oneLine(message.details.short)}`, outputPad, COLORS.context, `${key} ${expanded ? "收起" : "展开"}`);
+    if (!expanded) return title;
+    // 展开：还是蓝色，下面接上它收到的全文
+    return {
+      render: (width: number) => [
+        ...title.render(width),
+        ...["", ...wrapTextWithAnsi(message.content, Math.max(1, width - 2 * outputPad)), ""].flatMap((line) => row(line, outputPad, COLORS.context).render(width)),
+      ],
+      invalidate() {},
+    };
+  });
 
   pi.on("session_start", (_event, ctx) => ctx.ui.setHiddenThinkingLabel(paint(COLORS.model, " 💭 思考 ")));
   pi.registerMarkdownTransformer((text, { availableWidth }) => colorChat(text, availableWidth), { messageTypes: ["assistant"] });
