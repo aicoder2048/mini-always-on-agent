@@ -317,12 +317,14 @@ just note 闲聊</pre><p class="tag" data-from="1">等待 2　执行 1　完成 
   },
   {
     tone: "v4", title: "V4 · 闲聊有自己的浮窗看板", file: "/aoa:smalltalk",
-    html: `<div class="split wide">${shot("v4-smalltalk", "闲聊浮窗显示第 2 条，共 3 条，包含话题、说明、和用户的关系、问题和原文链接")}<ul class="notes">
-      <li data-from="1"><b>← →</b>逐条翻看，保留最近 50 条</li><li data-from="2"><b>🌐 打开原文</b>链接由程序添加，不靠模型抄写</li>
-      <li data-from="3"><b>/aoa:hot-topics</b>查看热榜和聊过的标题</li><li data-from="4"><b>/aoa:dashboard</b>收起卡片，给聊天窗留空间</li></ul></div>`,
+    html: `<div class="split wide">${shot("v4-smalltalk", "闲聊浮窗显示第 2 条，共 3 条，已经点赞，包含话题、说明、和用户的关系、问题和原文链接")}<ul class="notes">
+      <li data-from="1"><b>← →</b>逐条翻看，保留最近 50 条</li><li data-from="2"><b>+ 赞　- 踩</b>只影响下次挑话题，不写进记忆</li>
+      <li data-from="4"><b>🌐 打开原文</b>链接由程序添加，不靠模型抄写</li><li data-from="5"><b>/aoa:hot-topics</b>查看热榜和聊过的标题</li><li data-from="6"><b>/aoa:dashboard</b>收起卡片，给聊天窗留空间</li></ul></div>`,
     say: [
       "聊天记录会滚走，所以闲聊内容单独保存，并有自己的浮窗。",
       "用左右方向键逐条翻看，程序保留最近五十条。",
+      ["按 + 是赞，按 - 是踩。下次挑话题，模型会参考这些打分。", "按加号是赞，按减号是踩。下次挑话题，模型会参考这些打分。"],
+      "打分不写进长期记忆，因为踩一下，可能只是今天不想聊。",
       "原文链接由程序添加，避免模型抄错网址。",
       ["输入 /aoa:hot-topics，可以查看热榜和聊过的标题。", "输入斜杠，A O A，冒号，hot topics，可以查看热榜和聊过的标题。"],
       ["看板太高时，用 /aoa:dashboard 收起卡片，再输入一次就恢复。", "看板太高时，输入斜杠，A O A，冒号，dashboard，收起卡片，再输入一次就恢复。"],
