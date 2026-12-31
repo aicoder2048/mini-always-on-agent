@@ -14,7 +14,7 @@ registerHooks({
   resolve: (name, context, next) =>
     name === "@earendil-works/pi-tui" ? next(name, { ...context, parentURL: `file://${piHome.resolve.paths("x")![0]}/x.js` }) : next(name, context),
 });
-const { visibleWidth, setCapabilityOverrides, resetCapabilitiesCache } = await import("@earendil-works/pi-tui");
+const { Markdown, visibleWidth, setCapabilityOverrides, resetCapabilitiesCache } = await import("@earendil-works/pi-tui");
 
 const root = process.cwd();
 let home: string;
@@ -99,6 +99,7 @@ async function boot(version: number, { greet = false, reason = "startup" } = {})
         if (options?.placement === "belowEditor") below = name;
       },
       notify: (words: string) => told.push(words),
+      setHiddenThinkingLabel: (words: string) => (paint.thinking = words),
       custom: async (make: any) => {
         popup = make({ terminal: { rows: 24 }, requestRender() {} }, {}, {}, () => (popup = undefined));
       },
@@ -113,6 +114,7 @@ async function boot(version: number, { greet = false, reason = "startup" } = {})
     getThinkingLevel: () => "high",
     registerMessageRenderer: (name: string, fn: Function) => (paint[name] = fn),
     registerToolRenderer: (fn: Function) => (paint.tool = fn),
+    registerMarkdownTransformer: (fn: Function) => (paint.chat = fn),
     sendMessage: (message: any, options: any) => {
       assert.equal(options.triggerTurn, true);
       wakes.push(message.content);
@@ -180,7 +182,7 @@ for (const version of [0, 1, 2, 3, 4]) {
     const list = command.match(/four-corners\/tools\/v\d\.txt/)![0];
     const named = readFileSync(list, "utf8").split("\n").filter((line) => /^[a-z]/.test(line) && !["web_search", "fetch_content"].includes(line));
     const installed: string[] = [];
-    const pi = { on() {}, registerCommand() {}, registerMessageRenderer() {}, registerToolRenderer() {}, registerTool: (tool: any) => installed.push(tool.name) };
+    const pi = { on() {}, registerCommand() {}, registerMessageRenderer() {}, registerToolRenderer() {}, registerMarkdownTransformer() {}, registerTool: (tool: any) => installed.push(tool.name) };
     for (const path of extensions(version)) (await import(`../${path}?${copy++}`)).default(pi);
     assert.deepEqual(installed.sort(), named.sort());
   });
@@ -1206,6 +1208,36 @@ test("v4 叫醒收成一行，展开就用 Pi 原来的画法；发给模型的�
   assert.equal(draw(true), undefined);
   await speak(a, "好了", { number: 0, what: "报时" });
   assert.match(draw(false, a.messages.at(-1)).render(80)[0], /⏰ 叫醒 · 纸条｜报时/);
+  a.quit();
+});
+
+test("v4 聊天窗里每段有自己的底色；叫醒那行写着怎么展开，太窄就不写", async () => {
+  online(PAGES);
+  const a = await boot(4);
+  await settle();
+  await speak(a);
+  const line = (width: number) => a.paint["叫醒"](a.messages.at(-1), { expanded: false, outputPad: 1, keyText: () => "ctrl+o" }, theme).render(width)[0];
+  assert.match(line(80), /\x1b\[48;5;24;[^]* Ctrl\+O 展开/);
+  assert.doesNotMatch(line(30), /展开/);
+  for (const width of [1, 10, 30, 80, 200]) assert.equal(visibleWidth(line(width)), width);
+  assert.match(a.paint.thinking, /48;5;54[^]*💭 思考/);
+  a.quit();
+});
+
+test("v4 闲聊正文涂成一整块橙色，有特殊符号也不乱；别的回答不涂", async () => {
+  const a = await boot(4);
+  const plain = Object.fromEntries(["heading", "link", "linkUrl", "code", "codeBlock", "codeBlockBorder", "quote", "quoteBorder", "hr", "listBullet", "bold", "italic", "underline", "strikethrough"].map((name) => [name, (words: string) => words]));
+  const said = "🕙 10:00:00\n\n🔥 a*b*c 和 _x_ [y](z) `k` <b> ~~w~~ & #1 [z] $5 和 $6 \\(q\\)（B站热搜）\n\n💡 " + "很长的一句话。".repeat(20) + "\n\n❓ 你见过吗？";
+  for (const width of [20, 60, 120]) {
+    const lines = new Markdown(a.paint.chat(said, { availableWidth: width }), 0, 0, plain as any).render(width);
+    for (const line of lines) {
+      assert.match(line, /48;5;130/);
+      assert.equal(visibleWidth(line), width);
+    }
+    const words = lines.map(stripVTControlCharacters).join("").replace(/\s/g, "");
+    assert.equal(words, said.replace(/\s/g, ""));
+  }
+  assert.equal(a.paint.chat("**你好**", { availableWidth: 60 }), "**你好**");
   a.quit();
 });
 
