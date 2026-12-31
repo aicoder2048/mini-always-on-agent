@@ -8,7 +8,7 @@ import { file, howLong, read } from "./files.ts";
 type Chat = { at: number; style: string; title: string; source: string; url: string; text: string };
 const KEEP = 50; // 只留最近几条
 
-export const loadChats = (): Chat[] => JSON.parse(read("chats.json") || "[]");
+export const loadChats = (): Chat[] => JSON.parse(read("smalltalk.json") || "[]");
 
 // 它说完了：挑过话题，或者这本来就是闲聊任务，就把正文记下来
 export function keepChat(messages: any[], isChat: boolean) {
@@ -18,7 +18,7 @@ export function keepChat(messages: any[], isChat: boolean) {
   const text = stripVTControlCharacters(parts.map((part: any) => (part.type === "text" ? part.text : "")).join("\n")).trim();
   if (last?.stopReason !== "stop" || !text || !(topic || isChat)) return;
   const chat = { at: Date.now(), style: "", title: "", source: "", url: "", ...topic, text };
-  writeFileSync(file("chats.json"), JSON.stringify([...loadChats(), chat].slice(-KEEP), null, 2));
+  writeFileSync(file("smalltalk.json"), JSON.stringify([...loadChats(), chat].slice(-KEEP), null, 2));
 }
 
 // 原文链接由代码加，不让大模型抄：网址很长，容易抄错。B站热搜没有原文，只有搜索页
@@ -48,7 +48,7 @@ export function chatCard(): Card {
     return `${chat.text}${go ? `\n\n[${go.words}](${go.url.replace(/\(/g, "%28").replace(/\)/g, "%29")})` : ""}\n\n---\n\n${from}`;
   });
   return {
-    title: "闲聊 · 热门话题", file: chat ? `共 ${chats.length} 条 · ${howLong(Date.now() - chat.at)}前` : "home/chats.json", color: COLORS.chat,
+    title: "闲聊 · 热门话题", file: chat ? `共 ${chats.length} 条 · ${howLong(Date.now() - chat.at)}前` : "home/smalltalk.json", color: COLORS.chat,
     body: (width) => (chat ? body(chat, width, words) : "还没聊过"),
     rows: 3, link: go && { words, url: go.url }, also: "hot-topics", page: () => "还没聊过", pages,
   };

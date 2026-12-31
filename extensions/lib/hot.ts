@@ -58,9 +58,9 @@ export async function refreshBoard() {
 // 一天以前的就不算热门了
 export const hotTopics = () => Object.values(loadBoard().sources).filter(({ at }) => Date.now() - at < 24 * HOUR).map(({ topics }) => topics);
 
-// ── 聊过的：记在 home/chatted.md，关掉再开也记得 ──────
+// ── 聊过的：记在 home/smalltalk-topics.md，关掉再开也记得 ──────
 export const chatted = () =>
-  lines("chatted.md").flatMap((line) => {
+  lines("smalltalk-topics.md").flatMap((line) => {
     const [, day, style, title] = line.match(/^- (\S+) \S+ (.+?)｜(.+?)｜/) ?? [];
     return title ? [{ day, style, title }] : [];
   });
@@ -80,7 +80,7 @@ function candidates(): Topic[] {
 const shuffle = (items: string[]) => items.map((item) => ({ item, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ item }) => item);
 
 function nextStyle() {
-  const styles = readFileSync("four-corners/prompts/chat-styles.txt", "utf8").split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+  const styles = readFileSync("four-corners/prompts/smalltalk-styles.txt", "utf8").split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
   const last = chatted().at(-1)?.style;
   const others = styles.filter((style) => styleName(style) !== last);
   return shuffle(others.length ? others : styles)[0] ?? "随便聊聊";
@@ -100,7 +100,7 @@ export function makeOffer(topic = HOT) {
 export function pick({ style, topics }: Offer, number: number) {
   const topic = topics[number - 1];
   if (!topic) return undefined;
-  appendFileSync(file("chatted.md"), `- ${today()} ${clock(Date.now())} ${style}｜${topic.title}｜${topic.source}\n`);
+  appendFileSync(file("smalltalk-topics.md"), `- ${today()} ${clock(Date.now())} ${style}｜${topic.title}｜${topic.source}\n`);
   writeFileSync(file("offer.json"), "null"); // 一次只挑一条
   return topic;
 }
@@ -108,5 +108,5 @@ export function hotChat(topic?: string) {
   const { style, topics } = makeOffer(topic);
   const past = chatted().slice(-20).map(({ title }) => `- ${title}`).join("\n") || "（还没有）";
   const parts: Record<string, string> = { style, topics: listTopics(topics), chatted: past };
-  return readFileSync("four-corners/prompts/hotchat.user.md", "utf8").trim().replace(/\{\{(\w+)\}\}/g, (all, name) => parts[name] ?? all);
+  return readFileSync("four-corners/prompts/smalltalk-hot.user.md", "utf8").trim().replace(/\{\{(\w+)\}\}/g, (all, name) => parts[name] ?? all);
 }

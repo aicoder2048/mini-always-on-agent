@@ -859,7 +859,7 @@ test("v4 聊过的不再出现，重开也一样；过了 7 天才能再聊", as
 
 test("v4 每次换一种聊法", async () => {
   online(PAGES);
-  writeFileSync("four-corners/prompts/chat-styles.txt", "# 说明\n猜一猜：先别说答案\n二选一：给两个选择\n");
+  writeFileSync("four-corners/prompts/smalltalk-styles.txt", "# 说明\n猜一猜：先别说答案\n二选一：给两个选择\n");
   const a = await boot(4);
   await settle();
   const styles: string[] = [];
@@ -875,7 +875,7 @@ test("v4 pick_topic 编号不对就不记，把候选再列一遍", async () => 
   for (const number of [0, 99, 1.5, NaN]) {
     const { picked } = await chatOnce(a, number);
     assert.match(picked, /没有这一条[^]*1\. /);
-    assert.equal(text("chatted.md"), "");
+    assert.equal(text("smalltalk-topics.md"), "");
   }
   a.quit();
 });
@@ -889,7 +889,7 @@ test("v4 指定了主题就聊指定的，也记进聊过的；约好闲聊没�
   assert.match(a.wakes[0], /1\. 恐龙/);
   assert.doesNotMatch(a.wakes[0], /显卡|2\. /);
   await a.use("pick_topic", { number: 1 });
-  assert.match(text("chatted.md"), /｜恐龙｜/);
+  assert.match(text("smalltalk-topics.md"), /｜恐龙｜/);
   a.finish();
   await a.use("set_alarm", { minutes: 0.1, what: "找用户闲聊", topic: "" });
   pass(8_000);
@@ -963,11 +963,11 @@ test("v4 闲聊看板：出错、被打断、没说话、别的任务，都不�
   await speak(a, SAID, { stop: "aborted" });
   await speak(a, "");
   await speak(a, "报时好了", { number: 0, what: "报时" });
-  assert.equal(text("chats.json"), "");
+  assert.equal(text("smalltalk.json"), "");
   await speak(a, SAID, { number: 0 });
   assert.match(a.panel(), /猫会后空翻/);
   await speak(a, "说到一半", { stop: "error" });
-  assert.doesNotMatch(text("chats.json"), /说到一半/);
+  assert.doesNotMatch(text("smalltalk.json"), /说到一半/);
   a.quit();
 });
 

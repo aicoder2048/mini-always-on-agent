@@ -245,7 +245,7 @@ just note 闲聊</pre><p class="tag" data-from="1">等待 2　执行 1　完成 
     tone: "v4", title: "V4 · 加强版强化了什么？", file: "just v4",
     html: `<div class="corners pair">
       ${card("memory", "记忆管理", "context/memory.md", "<ul><li data-from=\"2\"><b>规则</b>判断什么该记，什么不该记</li><li data-from=\"2\"><b>remember</b>写入记录，标上日期</li><li data-from=\"3\"><b>forget</b>删除过时的记录</li></ul>", 'data-from="1"')}
-      ${card("hot", "闲聊功能", "home/chats.json", "<ul><li data-from=\"5\"><b>热门话题</b>读取热榜，对照记忆挑选</li><li data-from=\"5\"><b>上网搜索</b>查到资料再开口</li><li data-from=\"6\"><b>浮窗看板</b>翻看全文、历史和原文</li></ul>", 'data-from="4"')}</div>`,
+      ${card("hot", "闲聊功能", "home/smalltalk.json", "<ul><li data-from=\"5\"><b>热门话题</b>读取热榜，对照记忆挑选</li><li data-from=\"5\"><b>上网搜索</b>查到资料再开口</li><li data-from=\"6\"><b>浮窗看板</b>翻看全文、历史和原文</li></ul>", 'data-from="4"')}</div>`,
     say: [
       ["V4 没有增加新的机制，而是把两项能力做得更扎实。", "第四版没有增加新的机制，而是把两项能力做得更扎实。"],
       "第一项是记忆管理。",
@@ -291,7 +291,7 @@ just note 闲聊</pre><p class="tag" data-from="1">等待 2　执行 1　完成 
     tone: "v4", title: "V4 · 热门话题怎么挑？", file: "extensions/lib/hot.ts",
     html: `<div class="corners">
       ${card("alarm", "收集", "程序 · home/hot.json", "每小时读取四个公开热榜", 'data-from="1"')}
-      ${card("context", "去重", "程序 · home/chatted.md", "7 天内聊过的标题不再出现", 'data-from="2"')}
+      ${card("context", "去重", "程序 · home/smalltalk-topics.md", "7 天内聊过的标题不再出现", 'data-from="2"')}
       ${card("model", "挑选", "模型 · pick_topic", "对照长期记忆，选一条用户会感兴趣的", 'data-from="3"')}
       ${card("tools", "查证", "模型 · web_search", "标题说不清楚，就上网查一次", 'data-from="4"')}</div>`,
     say: [
@@ -330,7 +330,7 @@ just note 闲聊</pre><p class="tag" data-from="1">等待 2　执行 1　完成 
   },
   {
     tone: "v4", title: "实操 · V4 记忆与闲聊", file: "just v4 · just peek", hands: true,
-    html: `<ol class="labs"><li data-from="1"><b>混合输入</b>“我叫小明，喜欢恐龙，今天中午吃了面条。”记忆文件会多几行？</li><li data-from="2"><b>要求忘记</b>先说“今天不想聊恐龙”，再说“忘掉我喜欢恐龙”。哪一句会删除记录？</li><li data-from="3"><b>触发闲聊</b>运行两次 just note 闲聊，核对 chatted.md，话题有没有重复？</li><li data-from="4"><b>核对内容</b>打开 /aoa:smalltalk，用左右键翻看，再点开原文，核对其中一条。</li></ol>`,
+    html: `<ol class="labs"><li data-from="1"><b>混合输入</b>“我叫小明，喜欢恐龙，今天中午吃了面条。”记忆文件会多几行？</li><li data-from="2"><b>要求忘记</b>先说“今天不想聊恐龙”，再说“忘掉我喜欢恐龙”。哪一句会删除记录？</li><li data-from="3"><b>触发闲聊</b>运行两次 just note 闲聊，核对 smalltalk-topics.md，话题有没有重复？</li><li data-from="4"><b>核对内容</b>打开 /aoa:smalltalk，用左右键翻看，再点开原文，核对其中一条。</li></ol>`,
     say: [
       "先装好联网扩展，再启动第四版，完成四个实验。",
       "第一，说一段混合的话，看看记忆文件多了几行。",

@@ -1,14 +1,14 @@
 // v4 · 加上热门话题：它知道外面在聊什么，还不重复
 //
 //   新东西：热榜 home/hot.json，代码一小时拿一次。闲聊时把候选递给它，它对照记忆挑一条你会喜欢的。
-//   聊过的记在 home/chatted.md，不会再拿出来。
+//   聊过的记在 home/smalltalk-topics.md，不会再拿出来。
 //   它还能上网：标题说不清楚，就用 web_search 搜一下。
-//   闲聊的正文一直留在看板上，存在 home/chats.json；聊天窗里的“叫醒”和工具各收成一行。
+//   闲聊的正文一直留在看板上，存在 home/smalltalk.json；聊天窗里的“叫醒”和工具各收成一行。
 //   看板太高，就用 /aoa:dashboard 收起来。
 import { writeFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { type Cards, board, statusLine } from "./lib/bento.ts";
-import { chatCard, keepChat } from "./lib/chat.ts";
+import { chatCard, keepChat } from "./lib/smalltalk.ts";
 import { alarmCard, hotCard, inboxCard, memoryCard } from "./lib/cards.ts";
 import { addSwitch, anyShown, shown } from "./lib/dashboard.ts";
 import { NAME, addTask, alarmFrom, chatMinutes, chatTopic, chatWaiting, clock, fromPerson, file, howLong, late, loadAlarms, mark, openHome, read, saveAlarms, taskName, taskPrompt, tasks } from "./lib/files.ts";

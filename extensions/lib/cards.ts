@@ -44,7 +44,7 @@ export function memoryCard(ctx: ExtensionContext): Card {
   return { title: "Memory 记忆", file: MEMORY.replace("four-corners/", ""), color: COLORS.memory, body: `文件里 ${inFile.length} 条 · 开机装进 ${known.length} 条`, page };
 }
 
-// v4：/aoa:hot-topics 的浮窗。热榜拿到了几条，哪个没拿到，聊过哪些。卡片和闲聊合在一起，见 chat.ts
+// v4：/aoa:hot-topics 的浮窗。热榜拿到了几条，哪个没拿到，聊过哪些。卡片和闲聊合在一起，见 smalltalk.ts
 export function hotCard(): Card {
   const { triedAt, sources } = loadBoard();
   const failed = Object.keys(sources).filter((name) => !sources[name].ok);
